@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Ana pencere ve kart pencereleri: yalnız uygulamanın kendi komutları ve olay dinleme.",
+  "windows": ["main", "kart-*"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

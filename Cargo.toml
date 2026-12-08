@@ -1,0 +1,64 @@
+[package]
+name = "efatura-ws"
+version = "0.1.0"
+edition = "2024"
+description = "GİB EFatura Web Socket imzalama aracının clean-room Rust sürümü"
+license = "GPL-3.0-only"
+repository = "https://github.com/duruer/efatura-ws"
+
+[dependencies]
+tauri = { version = "2.13", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-updater = "2.14"
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+cryptoki = "0.12"
+libloading = "0.8"
+dirs = "6"
+encoding_rs = "0.8"
+form_urlencoded = "1"
+hex = "0.4"
+httparse = "1"
+log = { version = "0.4", features = ["std"] }
+lopdf = { version = "0.38", default-features = false }
+open = "5"
+p12-keystore = "0.2"
+p256 = { version = "0.13", features = ["ecdsa"] }
+p384 = { version = "0.13", features = ["ecdsa"] }
+quick-xml = "0.38"
+rand = "0.9"
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "crypto"] }
+rsa = { version = "0.9", features = ["sha2"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-pki-types = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = { version = "0.10", features = ["oid"] }
+sha2 = { version = "0.10", features = ["oid"] }
+tokio = { version = "1", features = ["time"] }
+tungstenite = { version = "0.28", default-features = false }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "6", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dev-dependencies]
+cryptoki-sys = "0.5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+
+# ring 0.17.14 + one-line target.h patch so it links for arm64ec-pc-windows-msvc
+# (see AGENT.md, "ARM64EC").
+[patch.crates-io]
+ring = { path = "vendor/ring" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

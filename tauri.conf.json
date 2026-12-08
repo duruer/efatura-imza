@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "efatura-ws",
+  "mainBinaryName": "efatura-ws",
+  "identifier": "io.github.duruer.efatura-ws",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "appimage",
+      "deb",
+      "rpm",
+      "app",
+      "dmg"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "category": "Utility",
+    "shortDescription": "GİB e-imza aracı",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libpcsclite1"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "pcsc-lite-libs"
+        ]
+      }
+    },
+    "createUpdaterArtifacts": true,
+    "publisher": "efatura-ws",
+    "homepage": "https://github.com/duruer/efatura-ws",
+    "license": "GPL-3.0-only",
+    "licenseFile": "LICENSE",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Turkish",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyMzM0N0ZENTQ1Mzk5M0YKUldRL21WTlUvVWN6MG1GbFJ3Q3lSYWVLQlk1MWVEZkI4WWFvK1ZOREhwOFhSdzQxS2FNNlRaL3EK",
+      "endpoints": [
+        "https://github.com/duruer/efatura-ws/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

@@ -1,0 +1,136 @@
+name: release
+
+# Every push to main: tests, then semantic-release decides the next version from the
+# Conventional Commits since the last tag. If there is one, it bumps Cargo.toml, tags,
+# opens a draft GitHub release, all targets are built, bundled and signed for the
+# updater, latest.json is uploaded and the release is published last (so the updater
+# never sees a half-uploaded release).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev
+      - run: cargo test
+
+  release:
+    needs: test
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.sr.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - id: sr
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          npx --yes
+          -p semantic-release@24
+          -p @semantic-release/exec@6
+          -p @semantic-release/git@10
+          -p conventional-changelog-conventionalcommits@8
+          semantic-release
+
+  build:
+    needs: release
+    if: needs.release.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # build = what cargo compiles; bundle = the package/updater target it ships as
+          - { runner: windows-latest, build: x86_64-pc-windows-msvc, bundle: x86_64-pc-windows-msvc, os: windows, arch: x64, bundles: nsis }
+          - { runner: windows-latest, build: i686-pc-windows-msvc, bundle: i686-pc-windows-msvc, os: windows, arch: x86, bundles: nsis }
+          # Windows ARM ships the ARM64EC build: native on ARM64, loads x64 card drivers
+          - { runner: windows-11-arm, build: arm64ec-pc-windows-msvc, bundle: aarch64-pc-windows-msvc, os: windows, arch: arm64, bundles: nsis }
+          - { runner: ubuntu-22.04, build: x86_64-unknown-linux-gnu, bundle: x86_64-unknown-linux-gnu, os: linux, arch: amd64, bundles: "appimage,deb,rpm" }
+          - { runner: ubuntu-22.04-arm, build: aarch64-unknown-linux-gnu, bundle: aarch64-unknown-linux-gnu, os: linux, arch: arm64, bundles: "appimage,deb,rpm" }
+          - { runner: macos-latest, build: aarch64-apple-darwin, bundle: aarch64-apple-darwin, os: macos, arch: arm64, bundles: "app,dmg" }
+          - { runner: macos-latest, build: x86_64-apple-darwin, bundle: x86_64-apple-darwin, os: macos, arch: x64, bundles: "app,dmg" }
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.build }},${{ matrix.bundle }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.build }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm
+      - name: Build
+        shell: bash
+        run: |
+          cargo build --release --target ${{ matrix.build }}
+          if [ "${{ matrix.build }}" != "${{ matrix.bundle }}" ]; then
+            mkdir -p target/${{ matrix.bundle }}/release
+            cp target/${{ matrix.build }}/release/efatura-ws.exe target/${{ matrix.bundle }}/release/
+          fi
+      - name: Bundle and sign
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx --yes @tauri-apps/cli@2 bundle --target ${{ matrix.bundle }} --bundles ${{ matrix.bundles }}
+      - name: Upload to release
+        shell: bash
+        run: |
+          bash scripts/collect.sh "$VERSION" ${{ matrix.bundle }} ${{ matrix.os }} ${{ matrix.arch }}
+          gh release upload "v$VERSION" dist/* --clobber
+
+  publish:
+    needs: [release, build]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          mkdir sigs
+          gh release download "v$VERSION" --pattern '*.sig' --dir sigs
+          gh release view "v$VERSION" --json body --jq .body > notes.md
+          node scripts/latest-json.mjs "$VERSION" sigs notes.md > latest.json
+          cat latest.json
+          gh release upload "v$VERSION" latest.json --clobber
+          gh release edit "v$VERSION" --draft=false --latest

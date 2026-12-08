@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>EFatura İmza Uygulaması</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <img src="icon.svg" alt="" draggable="false">
+    <div>
+      <h1>GİB İmzalama Aracı</h1>
+      <p id="ver">&nbsp;</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card update" id="upd" hidden>
+      <div class="status">
+        <span class="dot new"></span>
+        <div class="grow">
+          <strong id="updtitle">&nbsp;</strong>
+          <div class="muted small" id="updsub">&nbsp;</div>
+        </div>
+        <button class="btn primary" id="updgo">Güncelle</button>
+      </div>
+      <div class="notes small" id="updnotes" hidden></div>
+      <div class="bar-track" id="updbar" hidden><div class="bar-fill" id="updfill"></div></div>
+    </section>
+
+    <section class="card">
+      <div class="status">
+        <span class="dot" id="srvdot"></span>
+        <div>
+          <strong>Uygulama çalışıyor</strong>
+          <div class="muted small" id="srv">&nbsp;</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Portallar</h2>
+      <p class="muted small">İmzalama aracı desteği gereken portalı tarayıcınızda açınız. İşlemleriniz bitene kadar bu uygulamayı kapatmayınız.</p>
+      <div class="portals" id="portals"></div>
+    </section>
+
+    <section class="card">
+      <h2>Kart oturumu</h2>
+      <div class="status">
+        <span class="dot idle" id="sesdot"></span>
+        <div id="ses" class="muted">&nbsp;</div>
+      </div>
+      <div class="chips" id="names"></div>
+    </section>
+  </main>
+
+  <footer class="bar">
+    <button class="btn link" id="logs">Günlük klasörü</button>
+    <button class="btn link" id="chk">Güncellemeleri denetle</button>
+    <span class="muted small" id="chkmsg"></span>
+    <span class="grow"></span>
+    <button class="btn" id="logout" hidden>Kart oturumunu kapat</button>
+  </footer>
+
+  <div class="scrim" id="confirm" hidden>
+    <div class="modal" role="alertdialog" aria-labelledby="cq">
+      <h3 id="cq">Uygulama kapatılsın mı?</h3>
+      <p>Uygulamayı kapatırsanız imzalama aracı desteği gereken işlemleri yapamayacaksınız.</p>
+      <div class="actions">
+        <button class="btn" id="no">Vazgeç</button>
+        <button class="btn primary" id="yes">Kapat</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

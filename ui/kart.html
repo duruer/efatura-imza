@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Kart Giriş</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+  <script src="kart.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <img src="icon.svg" alt="" draggable="false">
+    <div>
+      <h1>İmzalama sertifikası</h1>
+      <p id="reason">&nbsp;</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" id="login">
+      <h2>Kart sürücüsü</h2>
+      <div class="options" id="drivers"></div>
+      <div class="file" id="filerow" hidden>
+        <button class="btn" id="browse">Gözat…</button>
+        <span id="file">Dosya seçilmedi</span>
+      </div>
+      <label class="lbl" for="pin" id="pinlbl">Kart şifresi</label>
+      <form class="pinrow" id="pinform">
+        <input id="pin" type="password" autocomplete="off" spellcheck="false" placeholder="••••••">
+        <button class="btn primary" id="go" type="submit">Giriş</button>
+      </form>
+    </section>
+
+    <section class="card" id="certbox" hidden>
+      <h2 id="certtitle">Sertifika seçiniz</h2>
+      <div class="certs" id="certs" role="radiogroup"></div>
+    </section>
+
+    <div class="msg" id="msg" hidden></div>
+  </main>
+
+  <footer class="bar">
+    <button class="btn link" id="cancel">Vazgeç</button>
+    <span class="grow"></span>
+    <button class="btn" id="check" disabled>Geçerli mi?</button>
+    <button class="btn primary" id="sign" disabled>İmzala</button>
+  </footer>
+</body>
+</html>
