@@ -114,14 +114,9 @@ Kart oturumu siz kapatana kadar açık kalır. Sonraki imzalarda şifre yeniden 
 
 ## 🧩 Nasıl çalışır?
 
-```mermaid
-flowchart LR
-    P["🌐 GİB portalı<br/>(tarayıcı)"] -- "wss://localhost:8543" --> A["🖊️ efatura-imza"]
-    A -- "PC/SC, sürücüsüz" --> K["💳 AKİS kart"]
-    A -- "PKCS#11 sürücüsü" --> D["💳 Diğer kartlar"]
-    A -- "dosya" --> F["📄 PFX / P12"]
-    A -- "OCSP / CRL" --> S["✅ Sertifika doğrulama"]
-```
+<p align="center">
+  <img src="docs/images/nasil-calisir.svg" alt="GİB portalı, wss://localhost:8543 üzerinden efatura-imza'ya bağlanır; uygulama AKİS karta PC/SC ile, diğer kartlara PKCS#11 ile, PFX dosyasına ve OCSP/CRL doğrulamasına gider" width="100%">
+</p>
 
 - Portal, tarayıcıdan yerel bilgisayardaki uygulamaya güvenli WebSocket ile bağlanır. Orijinal Java aracıyla aynı
   protokol kullanılır.
