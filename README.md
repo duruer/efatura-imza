@@ -8,7 +8,8 @@ Java "EFatura Web Socket" imzalama aracının yerine geçen, **Java gerektirmeye
 
 - `wss://localhost:8543` üzerinden portallara hizmet verir, portallarda hiçbir değişiklik gerekmez.
 - E-imza ile giriş, toplu UBL (XAdES) ve PDF (PAdES) imza, iptal/itiraz (CAdES) ve başvuru formları.
-- Akıllı kart (PKCS#11: AKİS, SafeNet…) veya PFX/P12 dosyası.
+- AKİS akıllı kart **ek program kurmadan** (doğrudan kart okuyucu, PC/SC), diğer kartlar PKCS#11 sürücüsüyle
+  (SafeNet…), ya da PFX/P12 dosyası.
 - Uygulama içinden otomatik güncelleme (imzalı paketler).
 
 ## İndirme
@@ -29,8 +30,12 @@ Paketler kod imzası (Authenticode / Apple notarization) taşımaz:
 
 Güncellemeler ayrıca kendi anahtarımızla imzalanır. Uygulama imzası tutmayan bir güncellemeyi kurmaz.
 
-**Kart sürücüsü:** PKCS#11 sürücüsü ile uygulama aynı mimaride olmalıdır. Windows ARM sürümü ARM64EC olarak derlenir ve
-x64 kart sürücülerini (ör. AKİS) doğrudan kullanabilir.
+**AKİS:** EC (P-384) anahtarlı AKİS kartlar (ör. Mali Mühür) TÜBİTAK sürücüsü (Akia) kurulmadan, her işletim sistemi
+ve işlemcide doğrudan kart okuyucu üzerinden kullanılır. Protokol notları: [`AKIS-SPEC.md`](AKIS-SPEC.md). Linux'ta
+`pcscd` çalışıyor olmalıdır. RSA anahtarlı kartlar için sürücü gerekir.
+
+**Kart sürücüsü (diğer kartlar):** PKCS#11 sürücüsü ile uygulama aynı mimaride olmalıdır. Windows ARM sürümü ARM64EC
+olarak derlenir ve x64 kart sürücülerini doğrudan kullanabilir.
 
 **Yerel sertifika:** İlk açılışta yalnız `localhost` için geçerli (isim kısıtlamalı) bir yerel CA üretilip
 kullanıcının güvenilen köklerine eklenir. CA'nın özel anahtarı hemen silinir, diske yazılmaz.

@@ -92,7 +92,11 @@ fn uygulamayi_kapat(app: AppHandle) {
 fn kart_bilgi(window: WebviewWindow) -> Value {
     let drivers: Vec<Value> = token::detected_libraries()
         .into_iter()
-        .map(|(etiket, yol)| json!({"etiket": etiket, "yol": yol.display().to_string(), "uyari": token::driver_arch_warning(&yol)}))
+        .map(|(etiket, yol)| {
+            let y = yol.display().to_string();
+            let aciklama = if y == crate::akis::NATIVE_PATH { "Kart okuyucu üzerinden doğrudan, ek program gerekmez".to_string() } else { y.clone() };
+            json!({"etiket": etiket, "yol": y, "aciklama": aciklama, "uyari": token::driver_arch_warning(&yol)})
+        })
         .collect();
     json!({
         "neden": ui::card_reason(window.label()).unwrap_or_else(|| "İmzalama".into()),

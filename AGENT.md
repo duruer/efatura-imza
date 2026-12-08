@@ -98,6 +98,16 @@ cargo build --release --target arm64ec-pc-windows-msvc   # Windows ARM'de öneri
 
 Release sürümü GUI alt sisteminde çalışır, konsol açmaz. Terminalden çalıştırılırsa `AttachConsole` ile çıktı verir. ring kullanılıyor (aws-lc değil), C/NASM araç zinciri gerekmez. ureq `rustls-no-provider` ile kullanılıyor.
 
+**Updater ARM64EC yaması (`vendor/tauri-plugin-updater`, 2.14.1):** Eklentinin `updater_arch()` fonksiyonu `arm64ec`'i tanımıyor. `UpdaterBuilder::build()` bu yüzden `target` verilse de `UnsupportedArch` döndürüyordu. Yama `arm64ec` için `aarch64` döndürür. `[patch.crates-io]` ile bağlı. Eklentiyi yükseltirken yamayı yeniden uygula.
+
+**AKİS sürücüsüz (`src/akis.rs`, 2026-12-08):** AKİS kart doğrudan PC/SC ile kullanılır, Akia / `akisp11.dll` gerekmez, her mimaride çalışır. Tek kaynak `AKIS-SPEC.md`. Spec, sürücü ile kart arasındaki APDU trafiğinden çıkarıldı (WinSCard proxy, PIN maskeli); DLL'in içi incelenmedi.
+- Anahtar listesi PIN'siz PuKDF'ten (`2F02`) okunur. PrKDF VERIFY'dan önce `6982` verir. Sertifikalar CDF'ten okunur.
+- PIN: `00 20 00 81 Lc <ASCII>`. İmza: MSE `00 22 41 B6 … 84 01 <80|keyRef>`, PSO `00 2A 9E 9A`. Cevap ham r‖s.
+- `token::login`: DLL adında `akis` geçiyorsa (portal `akisp11.dll` gönderir) veya yol `native:akis` ise önce sürücüsüz yol denenir. PIN gönderildikten sonraki hatada DLL'e düşülmez. PIN öncesi hatada PKCS#11'e düşer. `EFATURA_WS_NO_NATIVE=1` sürücüsüz yolu kapatır.
+- Kart penceresinde ilk seçenek "AKİS akıllı kart (sürücü gerekmez)". Oturum kapanınca kart resetlenir (güvenlik durumu silinir).
+- Saf `aarch64` exe ile gerçek kartta doğrulandı: giriş + 2 imza, imzalar sertifikayla doğrulandı. PIN'li test: `EFWS_PIN_FILE=<dosya> cargo test native_login_sign -- --ignored --nocapture`. PIN'siz: `cargo test akis::probe::read_only -- --ignored --nocapture`.
+- RSA AKİS kartlar gözlenmedi, onlar PKCS#11'e kalır.
+
 **Kart sürücüsü mimarisi:** PKCS#11 kütüphanesi ile program aynı mimaride olmalı (ARM64EC → x64 sürücü). `lib_archs` PE, ELF ve Mach-O (universal dahil) başlığını okur. Uymayan sürücü kart penceresinde kırmızı uyarıyla gösterilir, PIN istenmez. Sürücü yalnız x64 ise (çoğu AKİS/Safenet kurulumu) **x64 exe** kullan. ARM64'te emülasyonla çalışır. Bu makinedeki `C:\Windows\System32\akisp11.dll` x64 (PE machine `0x8664`), yani burada x64 exe kullanılmalı. Program DLL'i yüklemeden önce PE başlığını okur. Mimari uymazsa "mimarisiyle uyumlu değil" mesajı verir (`WrongArch`). Yüklenemeyen sürücü "şifre yanlış" mesajına düşmez. 2026-12-08: ilk denemede ARM64 exe bu yüzden yanlışlıkla şifre mesajı vermişti, PIN karta gitmemişti.
 
 **AKİS `C_Initialize`:** `akisp11.dll` (PKCS#11 2.40, `C_GetInterface` yok) yalnız `C_Initialize(NULL)` kabul eder. Bayraksız olsa bile herhangi bir `CK_C_INITIALIZE_ARGS` için `CKR_ARGUMENTS_BAD` (0x7) döner. cryptoki hep struct gönderir. Bu yüzden `ArgumentsBad` gelince `initialize_null()` DLL'in dışa açtığı `C_Initialize`'ı NULL ile çağırır. Aynı DLL örneği olduğu için cryptoki de başlatılmış olur. `get_token_info` AKİS'te `ParseInt` hatası verir, kullanılmamalı. PIN'siz deneme: `EFWS_PROBE_LIB=<dll> cargo test --target x86_64-pc-windows-msvc init_fallback -- --ignored --nocapture`.
@@ -146,7 +156,8 @@ Release sürümü GUI alt sisteminde çalışır, konsol açmaz. Terminalden ça
 
 ## Denenmemiş (gerçek kart + GİB portalı gerekir)
 
-- Gerçek PKCS#11 kart (AKİS vb.), kart çıkarılınca oturumun düşmesi.
+- Kart çıkarılınca oturumun düşmesi (PKCS#11 ve sürücüsüz AKİS).
+- Sürücüsüz AKİS: Linux/macOS (`pcscd` / CryptoTokenKit PC/SC), yanlış PIN cevabı (`63Cx`, kasıtlı denenmedi).
 - GİB arka ucuyla tam akışlar: oturum kodu, imzalı giriş, toplu imza indirme/yükleme, iptal/itiraz, başvuru yükleme.
 - Spec'teki belirsizlikler: toplu imzada `docType` / `doc-type` parametre adı; XAdES `X509IssuerName` biçimi; e-Defter yanıtında 1 mi 2 mi nesne döndüğü (kod ikincisi varsa onu, yoksa birinciyi kullanır); sadece nonRepudiation KU taşıyan NES sertifikaları KU filtresinde elenebilir.
 - Toplu imza ve BİS'te açılan kart penceresi ve PDF seçimi gerçek portal akışından açılarak denenmedi. Test kancasıyla denendi.

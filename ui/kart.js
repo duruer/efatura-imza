@@ -128,7 +128,7 @@ async function init() {
   const box = $("drivers");
   let first = null;
   for (const d of info.suruculer) {
-    const o = option(d.yol, d.etiket, d.yol, d.uyari);
+    const o = option(d.yol, d.etiket, d.aciklama, d.uyari);
     box.append(o.l);
     if (!first && !d.uyari) first = o;
   }

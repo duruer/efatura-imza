@@ -88,6 +88,8 @@ enum SoftKey {
 
 enum KeyRef {
     P11(ObjectHandle),
+    /// AKİS without the vendor driver: MSE key reference byte
+    Akis(u8),
     Soft(SoftKey),
 }
 
@@ -99,6 +101,7 @@ struct Entry {
 
 enum Backend {
     P11 { _ctx: Pkcs11, session: Session },
+    Akis(crate::akis::Akis),
     Soft,
 }
 
@@ -228,6 +231,9 @@ pub fn detected_libraries() -> Vec<(String, PathBuf)> {
         ("OpenSC", "opensc-pkcs11.dll"),
     ];
     let mut out = Vec::new();
+    if crate::akis::detect().is_some() {
+        out.push(("AKİS akıllı kart (sürücü gerekmez)".to_string(), PathBuf::from(crate::akis::NATIVE_PATH)));
+    }
     for (label, name) in known {
         if let Some(p) = find_library(name).into_iter().next() {
             out.push((label.to_string(), p));
@@ -521,6 +527,23 @@ fn open_pkcs12(path: &Path, pin: &str) -> Result<Card, LoginError> {
     Ok(Card { backend: Backend::Soft, entries, selected: None, source: path.display().to_string() })
 }
 
+fn open_akis(reader: &str, pin: &str) -> Result<Card, LoginError> {
+    let (akis, keys) = crate::akis::open(reader, pin)?;
+    let mut entries: Vec<Entry> = Vec::new();
+    for k in keys {
+        if !k.cert.has_digital_signature() {
+            continue;
+        }
+        let alias = unique_alias(&entries, k.label);
+        entries.push(Entry { alias, cert: k.cert, key: KeyRef::Akis(k.key_ref) });
+    }
+    if entries.is_empty() {
+        return Err(LoginError::NoCertificates);
+    }
+    let source = format!("AKİS, sürücüsüz ({})", akis.reader);
+    Ok(Card { backend: Backend::Akis(akis), entries, selected: None, source })
+}
+
 fn infos(card: &Card) -> Vec<CertInfo> {
     card.entries.iter().map(|e| CertInfo { alias: e.alias.clone(), cert: e.cert.clone() }).collect()
 }
@@ -531,6 +554,7 @@ fn session_alive(card: &Card) -> bool {
             Ok(_) => true,
             Err(e) => !removal(&e),
         },
+        Backend::Akis(a) => a.alive(),
         Backend::Soft => true,
     }
 }
@@ -579,6 +603,27 @@ pub fn login(anahtar_tip: &str, dll: Option<&str>, pin: &str, reuse: bool) -> Re
         return Ok(certs);
     }
     let dll = dll.filter(|d| !d.trim().is_empty() && *d != "undefined").ok_or(LoginError::DriverNotFound)?;
+    // AKİS cards are used directly over PC/SC when possible (no vendor driver, any CPU)
+    let native_asked = dll == crate::akis::NATIVE_PATH;
+    if anahtar_tip != "PKCS12" && (native_asked || dll.to_ascii_lowercase().contains("akis"))
+        && let Some(reader) = crate::akis::detect()
+    {
+        log::info!("kart açılıyor: AKİS sürücüsüz, okuyucu {reader}");
+        match open_akis(&reader, pin) {
+            Ok(card) => {
+                let list = infos(&card);
+                logout();
+                *CARD.lock().unwrap() = Some(card);
+                return Ok(list);
+            }
+            // the PIN was presented: never fall back to presenting it again elsewhere
+            Err(e @ (LoginError::Access(_) | LoginError::NoCertificates)) => return Err(e),
+            Err(e) => log::warn!("AKİS sürücüsüz açılamadı, PKCS#11 sürücüsü denenecek: {e}"),
+        }
+    }
+    if native_asked {
+        return Err(LoginError::Other("AKİS kartı bulunamadı. Kartın takılı olduğundan emin olunuz.".into()));
+    }
     let candidates = find_library(dll);
     if candidates.is_empty() {
         return Err(LoginError::DriverNotFound);
@@ -652,6 +697,19 @@ pub fn sign(alias: Option<&str>, data: &[u8], hash: HashAlg) -> Result<Signed, S
     let entry = &card.entries[idx];
     let cert = entry.cert.clone();
     let digest = hash.digest(data);
+    if let (Backend::Akis(_), KeyRef::Akis(kr)) = (&card.backend, &entry.key) {
+        let kr = *kr;
+        let Backend::Akis(a) = &mut card.backend else { unreachable!() };
+        return match a.sign(kr, &digest) {
+            Ok(sig) => Ok(Signed { cert, alg: KeyAlg::Ec, sig }),
+            Err(SignError::Removed) => {
+                log::warn!("kart çıkarılmış: oturum kapatıldı");
+                *g = None;
+                Err(SignError::Removed)
+            }
+            Err(e) => Err(e),
+        };
+    }
     let res: Result<(KeyAlg, Vec<u8>), SignError> = match (&card.backend, &entry.key) {
         (Backend::P11 { session, .. }, KeyRef::P11(h)) => {
             let is_ec = matches!(cert.key_kind(), crate::certs::KeyKind::Ec { .. });
@@ -871,5 +929,168 @@ mod lib_dedupe {
         let v = super::find_library("akisp11.dll");
         println!("{v:?}");
         assert!(v.len() <= 1);
+    }
+}
+
+#[cfg(test)]
+mod probe_login {
+    use cryptoki::context::Pkcs11;
+    use cryptoki::mechanism::Mechanism;
+    use cryptoki::object::{Attribute, AttributeType, ObjectClass};
+    use cryptoki::session::UserType;
+    use cryptoki::types::AuthPin;
+    /// ONE login with the PIN from $EFWS_PIN_FILE (never printed), signs SHA-384 of a fixed
+    /// test string with every private key, verifies the signature, logs out. Used to record
+    /// the card's APDU traffic. Stops at the first login failure: no retry.
+    #[test]
+    #[ignore]
+    fn login_sign_once() {
+        use sha2::Digest;
+        let lib = std::path::PathBuf::from(std::env::var("EFWS_PROBE_LIB").unwrap());
+        let pin = std::fs::read_to_string(std::env::var("EFWS_PIN_FILE").unwrap()).unwrap();
+        let pin = pin.trim().trim_start_matches('\u{feff}').to_string();
+        assert!((4..=16).contains(&pin.len()) && pin.bytes().all(|b| b.is_ascii_graphic()), "PIN dosyası biçimi beklenmedik (uzunluk {})", pin.len());
+        let ctx = Pkcs11::new(&lib).unwrap();
+        let _ = ctx.initialize(cryptoki::context::CInitializeArgs::new(cryptoki::context::CInitializeFlags::OS_LOCKING_OK));
+        let _ = super::initialize_null(&lib);
+        let slot = ctx.get_slots_with_token().unwrap()[0];
+        let sess = ctx.open_ro_session(slot).unwrap();
+        match sess.login(UserType::User, Some(&AuthPin::new(pin.into()))) {
+            Ok(()) => println!("login: OK"),
+            Err(e) => panic!("login REDDEDİLDİ, durduruldu: {e}"),
+        }
+        let digest = sha2::Sha384::digest(b"efatura-ws APDU kaydi - test imzasi, belge degildir");
+        for k in sess.find_objects(&[Attribute::Class(ObjectClass::PRIVATE_KEY)]).unwrap() {
+            let label = sess
+                .get_attributes(k, &[AttributeType::Label])
+                .ok()
+                .and_then(|v| v.into_iter().find_map(|a| if let Attribute::Label(l) = a { Some(String::from_utf8_lossy(&l).into_owned()) } else { None }))
+                .unwrap_or_default();
+            match sess.sign(&Mechanism::Ecdsa, k, &digest) {
+                Ok(sig) => {
+                    use p384::ecdsa::signature::hazmat::PrehashVerifier;
+                    let mut ok = vec![];
+                    for c in sess.find_objects(&[Attribute::Class(ObjectClass::CERTIFICATE)]).unwrap() {
+                        let der = sess.get_attributes(c, &[AttributeType::Value]).unwrap().into_iter().find_map(|a| if let Attribute::Value(v) = a { Some(v) } else { None }).unwrap();
+                        let cert = crate::certs::Cert::parse(&der).unwrap();
+                        if let (Ok(vk), Ok(sg)) = (p384::ecdsa::VerifyingKey::from_sec1_bytes(&cert.spki_key), p384::ecdsa::Signature::from_slice(&sig)) {
+                            if vk.verify_prehash(&digest, &sg).is_ok() {
+                                ok.push(cert.not_after.to_string());
+                            }
+                        }
+                    }
+                    println!("key {label}: sign OK, {} byte, doğrulayan sertifika sayısı {}", sig.len(), ok.len());
+                }
+                Err(e) => println!("key {label}: sign error {e}"),
+            }
+        }
+        let _ = sess.logout();
+        println!("logout");
+    }
+}
+
+#[cfg(test)]
+mod probe_pcsc {
+    /// No PIN: selects the PKCS#15 application and asks the PIN retry counter with an
+    /// empty VERIFY (ISO 7816-4: status only, the counter is not used). Run twice to
+    /// confirm the counter does not move.
+    #[test]
+    #[ignore]
+    fn pin_counter() {
+        let ctx = pcsc::Context::establish(pcsc::Scope::User).unwrap();
+        let mut buf = [0u8; 4096];
+        let readers: Vec<_> = ctx.list_readers(&mut buf).unwrap().map(|r| r.to_owned()).collect();
+        println!("readers: {readers:?}");
+        let card = ctx.connect(&readers[0], pcsc::ShareMode::Shared, pcsc::Protocols::T1).unwrap();
+        let mut rbuf = [0u8; 300];
+        let mut tx = |apdu: &[u8]| -> Vec<u8> {
+            let r = card.transmit(apdu, &mut rbuf).unwrap().to_vec();
+            println!("> {}  < {}", hex::encode_upper(apdu), hex::encode_upper(&r));
+            r
+        };
+        tx(&hex::decode("00A40000023F0000").unwrap());
+        tx(&hex::decode("00A4040007504B43532D313500").unwrap());
+        for _ in 0..2 {
+            let r = tx(&[0x00, 0x20, 0x00, 0x81]);
+            let sw = &r[r.len() - 2..];
+            println!("  -> {}", match sw {
+                [0x63, x] if x & 0xF0 == 0xC0 => format!("kalan hak {}", x & 0x0F),
+                [0x90, 0x00] => "zaten doğrulanmış".into(),
+                [0x69, 0x83] => "PIN KİLİTLİ".into(),
+                _ => "bilinmeyen".into(),
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod probe_flags {
+    /// No PIN: raw C_GetTokenInfo (cryptoki's parser fails on AKİS) to read the PIN
+    /// counter flags.
+    #[test]
+    #[ignore]
+    fn token_flags() {
+        use cryptoki_sys::*;
+        let lib = std::env::var("EFWS_PROBE_LIB").unwrap();
+        unsafe {
+            let l = libloading::Library::new(&lib).unwrap();
+            let gfl: libloading::Symbol<unsafe extern "C" fn(*mut CK_FUNCTION_LIST_PTR) -> CK_RV> = l.get(b"C_GetFunctionList").unwrap();
+            let mut fl: CK_FUNCTION_LIST_PTR = std::ptr::null_mut();
+            gfl(&mut fl);
+            let f = &*fl;
+            f.C_Initialize.unwrap()(std::ptr::null_mut());
+            let mut slots = [0 as CK_SLOT_ID; 8];
+            let mut n: CK_ULONG = 8;
+            f.C_GetSlotList.unwrap()(CK_TRUE, slots.as_mut_ptr(), &mut n);
+            let mut ti: CK_TOKEN_INFO = std::mem::zeroed();
+            let rv = f.C_GetTokenInfo.unwrap()(slots[0], &mut ti);
+            let fl = ti.flags;
+            println!("C_GetTokenInfo rv={rv:#x} flags={fl:#x}");
+            for (b, name) in [
+                (CKF_USER_PIN_COUNT_LOW, "USER_PIN_COUNT_LOW"),
+                (CKF_USER_PIN_FINAL_TRY, "USER_PIN_FINAL_TRY"),
+                (CKF_USER_PIN_LOCKED, "USER_PIN_LOCKED"),
+                (CKF_USER_PIN_INITIALIZED, "USER_PIN_INITIALIZED"),
+                (CKF_LOGIN_REQUIRED, "LOGIN_REQUIRED"),
+            ] {
+                println!("  {name}: {}", fl & b != 0);
+            }
+            let (mn, mx) = (ti.ulMinPinLen, ti.ulMaxPinLen);
+            println!("  minPin={mn} maxPin={mx}");
+            f.C_Finalize.unwrap()(std::ptr::null_mut());
+        }
+    }
+}
+
+#[cfg(test)]
+mod native_e2e {
+    /// Real card, portal-style login ("akisp11.dll") that must take the driverless path,
+    /// then token::sign and verification. ONE PIN presentation ($EFWS_PIN_FILE).
+    #[test]
+    #[ignore]
+    fn native_login_sign() {
+        use p384::ecdsa::signature::hazmat::PrehashVerifier;
+        let pin = std::fs::read_to_string(std::env::var("EFWS_PIN_FILE").unwrap()).unwrap();
+        let pin = pin.trim().trim_start_matches('\u{feff}').to_string();
+        let certs = super::login("PKCS11", Some("akisp11.dll"), &pin, false).unwrap();
+        let src = match super::snapshot() {
+            super::Snapshot::Open { source, .. } => source,
+            _ => String::new(),
+        };
+        println!("kaynak: {src}");
+        assert!(src.starts_with("AKİS, sürücüsüz"));
+        println!("imza sertifikası: {}", certs.len());
+        let alias = certs[0].alias.clone();
+        let data = b"efatura-ws surucusuz token::sign testi - belge degildir";
+        for round in 0..2 {
+            let s = super::sign(Some(&alias), data, super::hash_for(&certs[0].cert)).unwrap();
+            let digest = super::HashAlg::Sha384.digest(data);
+            let vk = p384::ecdsa::VerifyingKey::from_sec1_bytes(&s.cert.spki_key).unwrap();
+            let ok = vk.verify_prehash(&digest, &p384::ecdsa::Signature::from_slice(&s.sig).unwrap()).is_ok();
+            println!("imza {round}: {} bayt, doğrulandı: {ok}", s.sig.len());
+            assert!(ok);
+        }
+        super::logout();
+        println!("logout");
     }
 }

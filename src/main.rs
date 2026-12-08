@@ -6,6 +6,7 @@ mod certs;
 mod cms;
 mod der;
 mod dispatch;
+mod akis;
 mod app;
 mod forms;
 mod jser;
