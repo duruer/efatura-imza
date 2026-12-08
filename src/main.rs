@@ -150,7 +150,7 @@ fn main() {
             if kind == "dosya" {
                 log::info!("(test) dosya sonucu: {:?}", ui::request_pdf_file().map(|b| b.len()));
             } else {
-                log::info!("(test) kart seçimi sonucu: {}", ui::request_card_selection("Deneme"));
+                log::info!("(test) kart seçimi sonucu: {}", ui::request_card_selection(&std::env::var("EFATURA_WS_DEV_REASON").unwrap_or_else(|_| "Deneme".into())));
             }
         });
     }

@@ -2,14 +2,15 @@
 //!
 //! Releases are signed with the project's updater key (minisign); the public key is in
 //! `tauri.conf.json`. Installs: NSIS on Windows, AppImage on Linux, .app on macOS. A
-//! .deb/.rpm install cannot replace itself, so the release page is opened instead.
+//! .deb/.rpm install and the portable Windows exe cannot replace themselves, so the release
+//! page is opened instead.
 
 use serde::Serialize;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
-const RELEASES: &str = "https://github.com/duruer/efatura-ws/releases/latest";
+const RELEASES: &str = "https://github.com/duruer/efatura-imza/releases/latest";
 const FIRST_CHECK: Duration = Duration::from_secs(10);
 const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 
@@ -39,8 +40,16 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
 }
 
 fn can_self_update() -> bool {
-    // only an AppImage can be replaced in place on Linux
-    !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some()
+    if cfg!(target_os = "linux") {
+        // only an AppImage can be replaced in place on Linux
+        return std::env::var_os("APPIMAGE").is_some();
+    }
+    if cfg!(windows) {
+        // the NSIS install has its uninstaller next to the exe; the portable exe does not,
+        // and running the installer would install a second copy instead of updating it
+        return std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("uninstall.exe").is_file())).unwrap_or(false);
+    }
+    true
 }
 
 async fn check(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>, String> {
