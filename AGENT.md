@@ -51,7 +51,7 @@ Bütün WebSocket metodları:
 ## Repo, sürüm ve güncelleme
 
 - Repo: https://github.com/duruer/efatura-imza (public, GPL-3.0-only). 2026-12-08'de açıldı.
-  Önce `efatura-ws` adıyla açıldı, aynı gün `efatura-imza` olarak yeniden adlandırıldı. Uygulama/paket adı `efatura-ws` kaldı.
+  Önce `efatura-ws` adıyla açıldı, aynı gün `efatura-imza` olarak yeniden adlandırıldı (yerel klasör de `personal/efatura-imza`). Uygulama/paket adı `efatura-ws` kaldı.
 - `release.yml`: `main`'e her push'ta testler çalışır, sonra semantic-release (`.releaserc.json`, Conventional Commits) sürüm kararı verir. Sürüm varsa:
   - `scripts/set-version.sh` Cargo.toml/Cargo.lock'u günceller, `chore(release)` commit'i ve `vX.Y.Z` tag'i atılır, **taslak** release açılır.
   - 7 hedef derlenir, `tauri bundle` ile paketlenip imzalanır. `scripts/collect.sh` dosyaları `efatura-ws_<v>_<os>-<arch>…` adıyla yükler.
