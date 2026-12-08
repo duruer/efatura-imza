@@ -46,7 +46,7 @@
     },
     "createUpdaterArtifacts": true,
     "publisher": "efatura-ws",
-    "homepage": "https://github.com/duruer/efatura-ws",
+    "homepage": "https://github.com/duruer/efatura-imza",
     "license": "GPL-3.0-only",
     "licenseFile": "LICENSE",
     "windows": {
@@ -64,7 +64,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyMzM0N0ZENTQ1Mzk5M0YKUldRL21WTlUvVWN6MG1GbFJ3Q3lSYWVLQlk1MWVEZkI4WWFvK1ZOREhwOFhSdzQxS2FNNlRaL3EK",
       "endpoints": [
-        "https://github.com/duruer/efatura-ws/releases/latest/download/latest.json"
+        "https://github.com/duruer/efatura-imza/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

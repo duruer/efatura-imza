@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [version, dir, notesFile] = process.argv.slice(2);
-const repo = process.env.GITHUB_REPOSITORY || "duruer/efatura-ws";
+const repo = process.env.GITHUB_REPOSITORY || "duruer/efatura-imza";
 // asset "<os>-<arch>" part -> updater platform key
 const keys = {
   "windows-x64": "windows-x86_64",

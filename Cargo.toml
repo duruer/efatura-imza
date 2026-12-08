@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "GİB EFatura Web Socket imzalama aracının clean-room Rust sürümü"
 license = "GPL-3.0-only"
-repository = "https://github.com/duruer/efatura-ws"
+repository = "https://github.com/duruer/efatura-imza"
 
 [dependencies]
 tauri = { version = "2.13", features = ["custom-protocol"] }

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e1e40"/>
+      <stop offset="0.55" stop-color="#2a2f78"/>
+      <stop offset="1" stop-color="#5a3caa"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.6">
+      <stop offset="0" stop-color="#78aaff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#78aaff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c9d6ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="320" rx="24" fill="url(#glow)"/>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="2">
+    <circle cx="1130" cy="250" r="120"/>
+    <circle cx="1130" cy="250" r="180"/>
+    <circle cx="1130" cy="250" r="240"/>
+  </g>
+  <svg x="96" y="64" width="192" height="192" viewBox="0 0 512 512">
+    <rect x="32" y="32" width="448" height="448" rx="104" fill="#0f3b5f"/>
+    <path d="M168 120h132l76 76v196a24 24 0 0 1-24 24H168a24 24 0 0 1-24-24V144a24 24 0 0 1 24-24z" fill="#f4efe6"/>
+    <path d="M300 120v52a24 24 0 0 0 24 24h52z" fill="#c9bfae"/>
+    <rect x="184" y="214" width="120" height="16" rx="8" fill="#9aa7b3"/>
+    <rect x="184" y="250" width="152" height="16" rx="8" fill="#9aa7b3"/>
+    <circle cx="300" cy="346" r="52" fill="#c8102e"/>
+    <path d="M276 346l17 17 33-35" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <g font-family="'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif">
+    <text x="330" y="150" font-size="76" font-weight="700" fill="url(#title)" letter-spacing="-1">efatura-imza</text>
+    <text x="334" y="198" font-size="28" fill="#dbe3ff" fill-opacity="0.9">GİB portalları için e-imza aracı</text>
+    <g font-size="20" font-weight="600" fill="#ffffff">
+      <rect x="334" y="226" width="118" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/>
+      <text x="393" y="252" text-anchor="middle">Java'sız</text>
+      <rect x="464" y="226" width="196" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/>
+      <text x="562" y="252" text-anchor="middle">Sürücüsüz AKİS</text>
+      <rect x="672" y="226" width="250" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/>
+      <text x="797" y="252" text-anchor="middle">Windows · Linux · macOS</text>
+      <rect x="934" y="226" width="130" height="38" rx="19" fill="#c8102e" fill-opacity="0.85"/>
+      <text x="999" y="252" text-anchor="middle">Açık kaynak</text>
+    </g>
+  </g>
+</svg>
